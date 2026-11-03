@@ -7,8 +7,9 @@
   const kolRows = kolDataset.rows || [];
   const kolMeta = kolDataset.meta || {};
   const monthlyReportDataset = window.MONTHLY_REPORT_DATA || { meta: {}, reports: [] };
-  const monthlyReports = monthlyReportDataset.reports || [];
-  const monthlyReportMeta = monthlyReportDataset.meta || {};
+  let monthlyReports = monthlyReportDataset.reports || [];
+  let monthlyReportMeta = monthlyReportDataset.meta || {};
+  const reportMonths = { ...(monthlyReportDataset.archives || {}), [monthlyReportMeta.month]: monthlyReportDataset };
   const TA_ORDER = ["CVM", "CVU", "CPC", "EMG"];
   const PRODUCT_ORDER = ["立普妥", "络活喜", "可多华", "西乐葆", "乐瑞卡", "左洛复", "怡诺思", "迪敏思", "利加隆", "爱宁达"];
   const RELATION_ORDER = ["本品/同成分", "直接竞品", "机制竞品"];
@@ -72,6 +73,7 @@
   };
   const reportState = {
     selectedProduct: monthlyReports[0]?.product || "",
+    selectedMonth: monthlyReportMeta.month || "",
   };
 
   const els = {
@@ -150,6 +152,7 @@
     exportKolButton: document.getElementById("exportKolButton"),
     reportsSection: document.getElementById("reportsPage"),
     reportProductList: document.getElementById("reportProductList"),
+    reportMonthSelect: document.getElementById("reportMonthSelect"),
     reportReader: document.getElementById("reportReader"),
     reportMonthLabel: document.getElementById("reportMonthLabel"),
     reportRangeLabel: document.getElementById("reportRangeLabel"),
@@ -1121,6 +1124,9 @@
     const rawUrl = options.url ?? record?.link ?? record?.["原始链接"];
     const sourceUrl = validHttpUrl(rawUrl);
     if (!sourceUrl) return { url: "", label: "", title: "", isWechatFallback: false };
+    if (record?.sourceLinkKind === "source-summary-card") {
+      return { url: sourceUrl, label: "阅读来源资料卡", title: "查看本站整理的内容概要和主要观点；非微信公众号原文", isWechatFallback: false };
+    }
     if (!isTemporaryWechatUrl(sourceUrl)) {
       return {
         url: sourceUrl,
@@ -2288,7 +2294,7 @@
     } else {
       const empty = document.createElement("p");
       empty.className = "report-empty";
-      empty.textContent = "本月未检索到KOL/专家相关记录。";
+      empty.textContent = "本次已核验资料中暂无与该产品相关的专家记录。";
       kolGrid.appendChild(empty);
     }
     kolBlock.appendChild(kolGrid);
@@ -2333,6 +2339,23 @@
   }
 
   buildFilters();
+  if (els.reportMonthSelect) {
+    Object.keys(reportMonths).filter((month) => /^\d{4}-\d{2}$/.test(month)).sort().reverse().forEach((month) => {
+      const option = document.createElement("option");
+      option.value = month;
+      option.textContent = reportMonths[month].meta?.period?.label || month;
+      els.reportMonthSelect.appendChild(option);
+    });
+    els.reportMonthSelect.value = reportState.selectedMonth;
+    els.reportMonthSelect.addEventListener("change", () => {
+      reportState.selectedMonth = els.reportMonthSelect.value;
+      const selected = reportMonths[reportState.selectedMonth];
+      monthlyReports = selected.reports || [];
+      monthlyReportMeta = selected.meta || {};
+      if (!monthlyReports.some((report) => report.product === reportState.selectedProduct)) reportState.selectedProduct = monthlyReports[0]?.product || "";
+      renderReports();
+    });
+  }
   buildKolFilters();
   wireEvents();
   renderHomeStats();
